@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>养车成本计算器</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif;
+    background: #f0f2f5;
+    color: #1f2329;
+    min-height: 100vh;
+    padding: 24px 16px;
+  }
+  .container { max-width: 900px; margin: 0 auto; }
+
+  /* 顶部标题 */
+  .header { text-align: center; margin-bottom: 20px; }
+  .header h1 { font-size: 28px; font-weight: 800; color: #1f2329; margin-bottom: 6px; }
+  .header h1 .accent {
+    background: linear-gradient(135deg, #d4a050, #c98a3e);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+  }
+  .header .sub { font-size: 13px; color: #86909c; letter-spacing: 2px; }
+
+  /* 顶层Tab */
+  .main-tabs {
+    display: flex; gap: 4px; margin-bottom: 20px;
+    background: #fff; border-radius: 12px; padding: 4px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.04);
+  }
+  .main-tab {
+    flex: 1; padding: 12px 16px; border-radius: 10px; border: none;
+    background: transparent; font-size: 15px; font-weight: 600;
+    cursor: pointer; transition: all 0.25s; color: #4e5969;
+    font-family: inherit;
+  }
+  .main-tab.active {
+    background: linear-gradient(135deg, #3370ff, #2860e6);
+    color: #fff; box-shadow: 0 4px 12px rgba(51,112,255,0.3);
+  }
+  .main-tab:hover:not(.active) { background: #f7f8fa; }
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+
+  /* 总费用卡片 */
+  .total-card {
+    background: linear-gradient(135deg, #1a3a4a 0%, #163344 50%, #0f2838 100%);
+    border-radius: 16px; padding: 28px 32px; margin-bottom: 20px;
+    color: #fff; position: relative; overflow: hidden;
+  }
+  .total-card::after {
+    content: ''; position: absolute; right: -20px; top: -20px;
+    width: 120px; height: 120px;
+    background: radial-gradient(circle, rgba(212,160,80,0.15) 0%, transparent 70%);
+    border-radius: 50%;
+  }
+  .total-label { font-size: 13px; color: rgba(255,255,255,0.6); margin-bottom: 8px; letter-spacing: 2px; }
+  .total-amount { font-size: 48px; font-weight: 800; color: #d4a050; line-height: 1.1; margin-bottom: 4px; }
+  .total-amount .unit { font-size: 18px; font-weight: 500; color: rgba(255,255,255,0.5); margin-left: 4px; }
+  .total-sub { font-size: 13px; color: rgba(255,255,255,0.5); }
+  .total-sub span { color: rgba(212,160,80,0.9); font-weight: 600; }
+
+  /* 主体布局 */
+  .main-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 768px) { .main-grid { grid-template-columns: 1fr; } }
+
+  /* 面板 */
+  .panel { background: #fff; border-radius: 14px; box-shadow: 0 2px 12px rgba(0,0,0,0.04); padding: 20px; }
+  .panel-title { font-size: 15px; font-weight: 700; color: #1f2329; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+  .panel-title .icon { width: 28px; height: 28px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 15px; }
+
+  /* 费用项 */
+  .cost-item { padding: 14px 0; border-bottom: 1px solid #f2f3f5; }
+  .cost-item:last-child { border-bottom: none; }
+  .cost-item-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .cost-item-label { font-size: 14px; font-weight: 600; color: #1f2329; display: flex; align-items: center; gap: 6px; }
+  .cost-item-label .emoji { font-size: 18px; }
+  .cost-item-annual { font-size: 14px; font-weight: 700; color: #d4a050; white-space: nowrap; }
+  .cost-input-row { display: flex; align-items: center; gap: 8px; }
+  .cost-input-row label { font-size: 12px; color: #86909c; white-space: nowrap; min-width: 50px; }
+  .cost-input-row input[type="number"] {
+    flex: 1; padding: 8px 12px; border: 1px solid #e5e6eb; border-radius: 8px;
+    font-size: 14px; font-family: inherit; background: #fafbfc; transition: all 0.2s;
+    -moz-appearance: textfield;
+  }
+  .cost-input-row input[type="number"]::-webkit-inner-spin-button,
+  .cost-input-row input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; }
+  .cost-input-row input[type="number"]:focus {
+    outline: none; border-color: #3370ff; background: #fff;
+    box-shadow: 0 0 0 3px rgba(51,112,255,0.08);
+  }
+  .cost-input-row .unit-text { font-size: 12px; color: #86909c; white-space: nowrap; }
+  .cost-input-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+  /* 车位模式切换 */
+  .parking-tabs { display: flex; gap: 4px; margin-bottom: 10px; }
+  .parking-tab {
+    padding: 5px 14px; border-radius: 6px; border: 1px solid #e5e6eb;
+    background: #fff; font-size: 12px; cursor: pointer; transition: all 0.2s; color: #4e5969;
+  }
+  .parking-tab.active { background: #3370ff; color: #fff; border-color: #3370ff; }
+  .parking-panel { display: none; }
+  .parking-panel.active { display: block; }
+  .parking-note { font-size: 11px; color: #86909c; margin-top: 6px; line-height: 1.5; }
+
+  /* 图表 */
+  .chart-container { display: flex; flex-direction: column; align-items: center; padding: 10px 0; }
+  .chart-svg { width: 200px; height: 200px; }
+  .chart-legend { width: 100%; margin-top: 16px; }
+  .legend-item { display: flex; align-items: center; padding: 6px 0; gap: 8px; }
+  .legend-dot { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
+  .legend-label { flex: 1; font-size: 13px; color: #4e5969; }
+  .legend-value { font-size: 13px; font-weight: 600; color: #1f2329; }
+  .legend-pct { font-size: 12px; color: #86909c; min-width: 36px; text-align: right; }
+
+  /* ===== 对比Tab样式 ===== */
+  .compare-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 768px) { .compare-grid { grid-template-columns: 1fr; } }
+
+  .compare-inputs { display: flex; flex-direction: column; gap: 12px; }
+
+  .highlight-input-row {
+    display: flex; align-items: center; gap: 10px;
+    padding: 14px 16px; background: #f7f8fa; border-radius: 12px;
+  }
+  .highlight-input-row .h-icon { font-size: 28px; flex-shrink: 0; }
+  .highlight-input-row .h-info { flex: 1; }
+  .highlight-input-row .h-label { font-size: 14px; font-weight: 700; color: #1f2329; margin-bottom: 6px; }
+  .highlight-input-row .h-input-wrap { display: flex; align-items: center; gap: 6px; }
+  .highlight-input-row .prefix { font-size: 16px; font-weight: 700; color: #4e5969; }
+  .highlight-input-row input {
+    width: 120px; padding: 8px 12px; border: 1px solid #e5e6eb; border-radius: 8px;
+    font-size: 18px; font-weight: 700; font-family: inherit; background: #fff;
+    -moz-appearance: textfield;
+  }
+  .highlight-input-row input::-webkit-inner-spin-button,
+  .highlight-input-row input::-webkit-outer-spin-button { -webkit-appearance: none; }
+  .highlight-input-row input:focus {
+    outline: none; border-color: #3370ff; box-shadow: 0 0 0 3px rgba(51,112,255,0.08);
+  }
+  .highlight-input-row .suffix { font-size: 13px; color: #86909c; }
+  .highlight-input-row .note { font-size: 11px; color: #c9cdd4; margin-top: 4px; }
+
+  .highlight-input-row.new-car { background: #eef5ff; }
+  .highlight-input-row.sell-car { background: #fff7e6; }
+
+  .section-divider {
+    font-size: 12px; color: #86909c; font-weight: 600; letter-spacing: 2px;
+    padding: 6px 0 0; border-top: 1px solid #f2f3f5; margin-top: 4px;
+  }
+
+  .compare-input-item { padding: 10px 0; border-bottom: 1px solid #f7f8fa; }
+  .compare-input-item:last-child { border-bottom: none; }
+  .compare-input-row { display: flex; align-items: center; gap: 8px; }
+  .compare-input-row .ci-emoji { font-size: 16px; }
+  .compare-input-row .ci-label { font-size: 13px; font-weight: 600; color: #1f2329; min-width: 70px; }
+  .compare-input-row input {
+    flex: 1; padding: 6px 10px; border: 1px solid #e5e6eb; border-radius: 6px;
+    font-size: 13px; font-family: inherit; background: #fafbfc;
+    -moz-appearance: textfield; max-width: 100px;
+  }
+  .compare-input-row input::-webkit-inner-spin-button,
+  .compare-input-row input::-webkit-outer-spin-button { -webkit-appearance: none; }
+  .compare-input-row input:focus {
+    outline: none; border-color: #3370ff; background: #fff;
+  }
+  .compare-input-row .ci-unit { font-size: 11px; color: #86909c; }
+  .compare-input-row .ci-annual { font-size: 12px; font-weight: 600; color: #d4a050; min-width: 70px; text-align: right; }
+
+  /* 对比结果 */
+  .compare-result { display: flex; flex-direction: column; gap: 12px; }
+
+  .compare-card {
+    padding: 20px; border-radius: 14px; color: #fff; position: relative; overflow: hidden;
+  }
+  .compare-card::after {
+    content: ''; position: absolute; right: -15px; top: -15px;
+    width: 80px; height: 80px; border-radius: 50%;
+  }
+  .compare-card.old { background: linear-gradient(135deg, #4e5969, #374151); }
+  .compare-card.old::after { background: radial-gradient(circle, rgba(255,255,255,0.08) 0%, transparent 70%); }
+  .compare-card.new { background: linear-gradient(135deg, #3370ff, #2860e6); }
+  .compare-card.new::after { background: radial-gradient(circle, rgba(255,255,255,0.1) 0%, transparent 70%); }
+  .cc-header { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+  .cc-header .cc-emoji { font-size: 20px; }
+  .cc-title { font-size: 14px; font-weight: 700; }
+  .cc-amount { font-size: 32px; font-weight: 800; line-height: 1.1; margin-bottom: 4px; }
+  .cc-amount .cc-unit { font-size: 14px; font-weight: 400; opacity: 0.6; margin-left: 2px; }
+  .cc-sub { font-size: 11px; opacity: 0.6; line-height: 1.6; }
+
+  /* 差价卡片 */
+  .diff-card {
+    padding: 20px; border-radius: 14px; text-align: center;
+    background: #fff; box-shadow: 0 2px 12px rgba(0,0,0,0.04);
+  }
+  .diff-label { font-size: 13px; color: #86909c; margin-bottom: 8px; }
+  .diff-value { font-size: 28px; font-weight: 800; line-height: 1.2; }
+  .diff-value.save { color: #00b42a; }
+  .diff-value.more { color: #f53f3f; }
+  .diff-value.equal { color: #86909c; }
+  .diff-detail { font-size: 12px; color: #86909c; margin-top: 6px; line-height: 1.6; }
+  .diff-tag {
+    display: inline-block; padding: 2px 10px; border-radius: 4px;
+    font-size: 11px; font-weight: 600; margin-top: 8px;
+  }
+  .diff-tag.save { background: #e8ffea; color: #00b42a; }
+  .diff-tag.more { background: #ffece8; color: #f53f3f; }
+  .diff-tag.equal { background: #f2f3f5; color: #86909c; }
+
+  /* 10年费用明细 */
+  .ten-year-detail {
+    padding: 16px; border-radius: 14px; background: #fff;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.04);
+  }
+  .tyd-title {
+    font-size: 14px; font-weight: 700; color: #1f2329;
+    margin-bottom: 12px; display: flex; align-items: center; gap: 6px;
+  }
+  .tyd-chart-row { display: flex; align-items: flex-start; gap: 20px; }
+  .tyd-legend { flex: 1; }
+  @media (max-width: 768px) { .tyd-chart-row { flex-direction: column; align-items: center; } }
+
+  /* 底部 */
+  .footer-note { text-align: center; margin-top: 20px; font-size: 11px; color: #c9cdd4; letter-spacing: 1px; }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <div class="header">
+    <h1>养车成本<span class="accent">计算器</span></h1>
+    <div class="sub">ANNUAL CAR OWNERSHIP COST CALCULATOR</div>
+  </div>
+
+  <!-- 顶层Tab -->
+  <div class="main-tabs">
+    <button class="main-tab active" onclick="switchMainTab('old')">🚗 旧车</button>
+    <button class="main-tab" onclick="switchMainTab('new')">🔄 我如果换车</button>
+  </div>
+
+  <!-- ========== 旧车Tab ========== -->
+  <div class="tab-content active" id="tab-old">
+    <div class="total-card">
+      <div class="total-label">一年养车总费用</div>
+      <div class="total-amount" id="totalAmount">¥14,600<span class="unit">/年</span></div>
+      <div class="total-sub">约合每月 <span id="monthlyCost">¥1,217</span></div>
+    </div>
+    <div class="main-grid">
+      <div class="panel">
+        <div class="panel-title">
+          <span class="icon" style="background:#eef5ff;">💰</span>
+          费用明细
+        </div>
+        <!-- 车位 -->
+        <div class="cost-item">
+          <div class="cost-item-header">
+            <div class="cost-item-label"><span class="emoji">🅿️</span> 车位</div>
+            <div class="cost-item-annual" id="parkingAnnual">¥3,600/年</div>
+          </div>
+          <div class="parking-tabs">
+            <div class="parking-tab active" data-mode="rent" onclick="switchParking('rent')">月租</div>
+            <div class="parking-tab" data-mode="buy" onclick="switchParking('buy')">购买</div>
+          </div>
+          <div class="parking-panel active" id="parkingRent">
+            <div class="cost-input-row">
+              <label>月租</label>
+              <input type="number" id="parkingRentPrice" value="300" min="0" step="0.01" oninput="calcOld()">
+              <span class="unit-text">元/月</span>
+            </div>
+          </div>
+          <div class="parking-panel" id="parkingBuy">
+            <div class="cost-input-grid">
+              <div class="cost-input-row">
+                <label>价格</label>
+                <input type="number" id="parkingBuyPrice" value="100000" min="0" step="0.01" oninput="calcOld()">
+              </div>
+              <div class="cost-input-row">
+                <label>年限</label>
+                <input type="number" id="parkingBuyYears" value="20" min="1" max="70" oninput="calcOld()">
+                <span class="unit-text">年</span>
+              </div>
+            </div>
+            <div class="parking-note">购买车位价格按使用年限平摊到每年</div>
+          </div>
+        </div>
+        <!-- 油费 -->
+        <div class="cost-item">
+          <div class="cost-item-header">
+            <div class="cost-item-label"><span class="emoji">⛽</span> 油费</div>
+            <div class="cost-item-annual" id="fuelAnnual">¥8,400/年</div>
+          </div>
+          <div class="cost-input-row">
+            <label>月均</label>
+            <input type="number" id="fuelMonthly" value="700" min="0" step="0.01" oninput="calcOld()">
+            <span class="unit-text">元/月</span>
+          </div>
+        </div>
+        <!-- 保险 -->
+        <div class="cost-item">
+          <div class="cost-item-header">
+            <div class="cost-item-label"><span class="emoji">🛡️</span> 保险</div>
+            <div class="cost-item-annual" id="insuranceAnnual">¥2,100/年</div>
+          </div>
+          <div class="cost-input-row">
+            <label>年费</label>
+            <input type="number" id="insuranceYearly" value="2100" min="0" step="0.01" oninput="calcOld()">
+            <span class="unit-text">元/年</span>
+          </div>
+        </div>
+        <!-- 洗车 -->
+        <div class="cost-item">
+          <div class="cost-item-header">
+            <div class="cost-item-label"><span class="emoji">🚿</span> 洗车</div>
+            <div class="cost-item-annual" id="washAnnual">¥200/年</div>
+          </div>
+          <div class="cost-input-row">
+            <label>年费</label>
+            <input type="number" id="washYearly" value="200" min="0" step="0.01" oninput="calcOld()">
+            <span class="unit-text">元/年</span>
+          </div>
+        </div>
+        <!-- 维护保养 -->
+        <div class="cost-item">
+          <div class="cost-item-header">
+            <div class="cost-item-label"><span class="emoji">🔧</span> 维护保养</div>
+            <div class="cost-item-annual" id="maintAnnual">¥500/年</div>
+          </div>
+          <div class="cost-input-row">
+            <label>年费</label>
+            <input type="number" id="maintYearly" value="500" min="0" step="0.01" oninput="calcOld()">
+            <span class="unit-text">元/年</span>
+          </div>
+        </div>
+        <!-- 交通事故 -->
+        <div class="cost-item">
+          <div class="cost-item-header">
+            <div class="cost-item-label"><span class="emoji">💥</span> 交通事故</div>
+            <div class="cost-item-annual" id="accidentAnnual">¥0/年</div>
+          </div>
+          <div class="cost-input-row">
+            <label>年均</label>
+            <input type="number" id="accidentYearly" value="0" min="0" step="0.01" oninput="calcOld()">
+            <span class="unit-text">元/年</span>
+          </div>
+        </div>
+      </div>
+      <!-- 饼图 -->
+      <div class="panel">
+        <div class="panel-title">
+          <span class="icon" style="background:#fff7e6;">📊</span>
+          费用占比
+        </div>
+        <div class="chart-container">
+          <svg class="chart-svg" viewBox="0 0 200 200" id="pieChart"></svg>
+          <div class="chart-legend" id="chartLegend"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== 换车对比Tab ========== -->
+  <div class="tab-content" id="tab-new">
+    <div class="compare-grid">
+      <!-- 左侧输入 -->
+      <div class="panel">
+        <div class="panel-title">
+          <span class="icon" style="background:#eef5ff;">🔄</span>
+          换车方案
+        </div>
+        <div class="compare-inputs">
+          <!-- 使用年限 -->
+          <div class="highlight-input-row" style="background:linear-gradient(135deg,#f0f5ff,#eef5ff);">
+            <div class="h-icon">📅</div>
+            <div class="h-info">
+              <div class="h-label">对比年限</div>
+              <div class="h-input-wrap">
+                <input type="number" id="compareYears" value="10" min="1" max="50" step="1" oninput="calcCompare()" style="width:60px;text-align:center;">
+                <span class="suffix">年</span>
+              </div>
+              <div class="note">以该年限为基准计算总费用</div>
+            </div>
+          </div>
+          <!-- 卖旧车 -->
+          <div class="highlight-input-row sell-car">
+            <div class="h-icon">💰</div>
+            <div class="h-info">
+              <div class="h-label">卖旧车收入</div>
+              <div class="h-input-wrap">
+                <span class="prefix">¥</span>
+                <input type="number" id="sellOldPrice" value="3" min="0" step="0.01" oninput="calcCompare()">
+                <span class="suffix">万元</span>
+              </div>
+              <div class="note">二手车卖出价格（支持小数）</div>
+            </div>
+          </div>
+          <!-- 买新车 -->
+          <div class="highlight-input-row new-car">
+            <div class="h-icon">🚘</div>
+            <div class="h-info">
+              <div class="h-label">买新车费用</div>
+              <div class="h-input-wrap">
+                <span class="prefix">¥</span>
+                <input type="number" id="buyNewPrice" value="10" min="0" step="0.01" oninput="calcCompare()">
+                <span class="suffix">万元</span>
+              </div>
+              <div class="note">购车总价（支持小数）</div>
+            </div>
+          </div>
+          <!-- 新车年度费用 -->
+          <div class="section-divider">📋 新车年度费用</div>
+          <!-- 新车油/电费 -->
+          <div class="compare-input-item">
+            <div class="compare-input-row">
+              <span class="ci-emoji">⚡</span>
+              <span class="ci-label">油/电费</span>
+              <input type="number" id="newFuelMonthly" value="100" min="0" step="0.01" oninput="calcCompare()">
+              <span class="ci-unit">元/月</span>
+              <span class="ci-annual" id="newFuelAnnual">¥1,200/年</span>
+            </div>
+          </div>
+          <!-- 新车保险 -->
+          <div class="compare-input-item">
+            <div class="compare-input-row">
+              <span class="ci-emoji">🛡️</span>
+              <span class="ci-label">保险</span>
+              <input type="number" id="newInsuranceYearly" value="4000" min="0" step="0.01" oninput="calcCompare()">
+              <span class="ci-unit">元/年</span>
+              <span class="ci-annual" id="newInsuranceAnnual">¥4,000/年</span>
+            </div>
+          </div>
+          <!-- 新车洗车 -->
+          <div class="compare-input-item">
+            <div class="compare-input-row">
+              <span class="ci-emoji">🚿</span>
+              <span class="ci-label">洗车</span>
+              <input type="number" id="newWashYearly" value="200" min="0" step="0.01" oninput="calcCompare()">
+              <span class="ci-unit">元/年</span>
+              <span class="ci-annual" id="newWashAnnual">¥200/年</span>
+            </div>
+          </div>
+          <!-- 新车维护保养 -->
+          <div class="compare-input-item">
+            <div class="compare-input-row">
+              <span class="ci-emoji">🔧</span>
+              <span class="ci-label">维护保养</span>
+              <input type="number" id="newMaintYearly" value="500" min="0" step="0.01" oninput="calcCompare()">
+              <span class="ci-unit">元/年</span>
+              <span class="ci-annual" id="newMaintAnnual">¥500/年</span>
+            </div>
+          </div>
+          <!-- 新车交通事故 -->
+          <div class="compare-input-item">
+            <div class="compare-input-row">
+              <span class="ci-emoji">💥</span>
+              <span class="ci-label">交通事故</span>
+              <input type="number" id="newAccidentYearly" value="0" min="0" step="0.01" oninput="calcCompare()">
+              <span class="ci-unit">元/年</span>
+              <span class="ci-annual" id="newAccidentAnnual">¥0/年</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 右侧结果 -->
+      <div class="compare-result">
+        <!-- 旧车10年 -->
+        <div class="compare-card old">
+          <div class="cc-header">
+            <span class="cc-emoji">🚗</span>
+            <span class="cc-title">开旧车10年总费用</span>
+          </div>
+          <div class="cc-amount" id="oldTenYear">¥146,000</div>
+          <div class="cc-sub" id="oldTenYearSub">旧车年支出 ¥14,600 × 10年</div>
+        </div>
+        <!-- 新车10年 -->
+        <div class="compare-card new">
+          <div class="cc-header">
+            <span class="cc-emoji">🚘</span>
+            <span class="cc-title">换新车10年总费用</span>
+          </div>
+          <div class="cc-amount" id="newTenYear">¥149,000</div>
+          <div class="cc-sub" id="newTenYearSub">购车¥10万 - 卖旧¥3万 + 10年支出¥6,900×10</div>
+        </div>
+        <!-- 差价 -->
+        <div class="diff-card">
+          <div class="diff-label">📊 10年费用对比</div>
+          <div class="diff-value save" id="diffValue">省 ¥3,000</div>
+          <div class="diff-detail" id="diffDetail"></div>
+          <div class="diff-tag save" id="diffTag">💡 继续开旧车更划算</div>
+        </div>
+        <!-- 新车费用饼图 -->
+        <div class="ten-year-detail">
+          <div class="tyd-title">📊 新车年度费用明细</div>
+          <div class="tyd-chart-row">
+            <svg class="chart-svg" viewBox="0 0 200 200" id="newPieChart" style="width:150px;height:150px;flex-shrink:0;"></svg>
+            <div class="tyd-legend" id="newChartLegend"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer-note">COST CALCULATOR · 养车成本计算器</div>
+</div>
+
+<script>
+// ===== 全局状态 =====
+let parkingMode = 'rent';
+let activeTab = 'old';
+const COLORS = ['#3370ff', '#d4a050', '#00b42a', '#722ed1', '#f7ba1e', '#f53f3f'];
+const LABELS = ['车位', '油费', '保险', '洗车', '维护保养', '交通事故'];
+const NEW_COLORS = ['#3370ff', '#00b42a', '#722ed1', '#f7ba1e', '#f53f3f'];
+const NEW_LABELS = ['油/电费', '保险', '洗车', '维护保养', '交通事故'];
+
+// ===== Tab切换 =====
+function switchMainTab(tab) {
+  activeTab = tab;
+  document.querySelectorAll('.main-tab').forEach((t, i) => {
+    t.classList.toggle('active', (i === 0 && tab === 'old') || (i === 1 && tab === 'new'));
+  });
+  document.getElementById('tab-old').classList.toggle('active', tab === 'old');
+  document.getElementById('tab-new').classList.toggle('active', tab === 'new');
+  if (tab === 'new') calcCompare();
+}
+
+function switchParking(mode) {
+  parkingMode = mode;
+  document.querySelectorAll('.parking-tab').forEach(t => {
+    t.classList.toggle('active', t.dataset.mode === mode);
+  });
+  document.getElementById('parkingRent').classList.toggle('active', mode === 'rent');
+  document.getElementById('parkingBuy').classList.toggle('active', mode === 'buy');
+  calcOld();
+}
+
+function getVal(id) { return parseFloat(document.getElementById(id).value) || 0; }
+
+function fmt(n) {
+  if (Number.isInteger(n) || Math.abs(n - Math.round(n)) < 0.01) {
+    return Math.round(n).toLocaleString('zh-CN');
+  }
+  return n.toLocaleString('zh-CN', { maximumFractionDigits: 2 });
+}
+
+function fmtWan(n) {
+  // 格式化万元值
+  const v = parseFloat(n);
+  if (Number.isInteger(v) || Math.abs(v - Math.round(v)) < 0.005) return Math.round(v).toString();
+  return v.toString();
+}
+
+// ===== 旧车计算 =====
+function calcOld() {
+  let parking;
+  if (parkingMode === 'rent') {
+    parking = getVal('parkingRentPrice') * 12;
+  } else {
+    const price = getVal('parkingBuyPrice');
+    const years = getVal('parkingBuyYears') || 1;
+    parking = price / years;
+  }
+  const fuel = getVal('fuelMonthly') * 12;
+  const insurance = getVal('insuranceYearly');
+  const wash = getVal('washYearly');
+  const maint = getVal('maintYearly');
+  const accident = getVal('accidentYearly');
+
+  const costs = [parking, fuel, insurance, wash, maint, accident];
+  const total = costs.reduce((a, b) => a + b, 0);
+  const monthly = total / 12;
+
+  document.getElementById('totalAmount').innerHTML = `¥${fmt(total)}<span class="unit">/年</span>`;
+  document.getElementById('monthlyCost').textContent = `¥${fmt(monthly)}`;
+  document.getElementById('parkingAnnual').textContent = `¥${fmt(parking)}/年`;
+  document.getElementById('fuelAnnual').textContent = `¥${fmt(fuel)}/年`;
+  document.getElementById('insuranceAnnual').textContent = `¥${fmt(insurance)}/年`;
+  document.getElementById('washAnnual').textContent = `¥${fmt(wash)}/年`;
+  document.getElementById('maintAnnual').textContent = `¥${fmt(maint)}/年`;
+  document.getElementById('accidentAnnual').textContent = `¥${fmt(accident)}/年`;
+
+  drawPie('pieChart', 'chartLegend', costs, total, COLORS, LABELS);
+}
+
+// ===== 换车对比计算 =====
+function calcCompare() {
+  // 先同步旧车数据
+  calcOld();
+
+  const sellOld = getVal('sellOldPrice') * 10000;
+  const buyNew = getVal('buyNewPrice') * 10000;
+  const newFuel = getVal('newFuelMonthly') * 12;
+  const newIns = getVal('newInsuranceYearly');
+  const newWash = getVal('newWashYearly');
+  const newMaint = getVal('newMaintYearly');
+  const newAcc = getVal('newAccidentYearly');
+
+  // 旧车年支出（从calcOld同步）
+  let oldParking;
+  if (parkingMode === 'rent') {
+    oldParking = getVal('parkingRentPrice') * 12;
+  } else {
+    const price = getVal('parkingBuyPrice');
+    const years = getVal('parkingBuyYears') || 1;
+    oldParking = price / years;
+  }
+  const oldAnnual = oldParking + getVal('fuelMonthly') * 12 + getVal('insuranceYearly') + getVal('washYearly') + getVal('maintYearly') + getVal('accidentYearly');
+
+  // 新车年支出
+  const newAnnual = newFuel + newIns + newWash + newMaint + newAcc;
+
+  // N年总费用
+  const years = Math.max(1, Math.round(getVal('compareYears')));
+  const oldTotal = oldAnnual * years;
+  const newTotal = buyNew + newAnnual * years - sellOld;
+
+  // 更新旧车卡片
+  document.getElementById('oldTenYear').textContent = `¥${fmt(oldTotal)}`;
+  document.getElementById('oldTenYearSub').textContent = `旧车年支出 ¥${fmt(oldAnnual)} × ${years}年`;
+
+  // 更新新车卡片
+  document.getElementById('newTenYear').textContent = `¥${fmt(newTotal)}`;
+  document.getElementById('newTenYearSub').textContent = `购车¥${fmtWan(getVal('buyNewPrice'))}万 − 卖旧¥${fmtWan(getVal('sellOldPrice'))}万 + ${years}年支出¥${fmt(newAnnual)}×${years}`;
+
+  // 更新各项年费显示
+  document.getElementById('newFuelAnnual').textContent = `¥${fmt(newFuel)}/年`;
+  document.getElementById('newInsuranceAnnual').textContent = `¥${fmt(newIns)}/年`;
+  document.getElementById('newWashAnnual').textContent = `¥${fmt(newWash)}/年`;
+  document.getElementById('newMaintAnnual').textContent = `¥${fmt(newMaint)}/年`;
+  document.getElementById('newAccidentAnnual').textContent = `¥${fmt(newAcc)}/年`;
+
+  // 差价
+  const diff = Math.abs(oldTotal - newTotal);
+  const diffEl = document.getElementById('diffValue');
+  const detailEl = document.getElementById('diffDetail');
+  const tagEl = document.getElementById('diffTag');
+
+  if (oldTotal > newTotal) {
+    diffEl.textContent = `换车省 ¥${fmt(diff)}`;
+    diffEl.className = 'diff-value save';
+    detailEl.textContent = `换新车${years}年可比继续开旧车少花 ¥${fmt(diff)}`;
+    tagEl.textContent = '💡 换新车更划算';
+    tagEl.className = 'diff-tag save';
+  } else if (newTotal > oldTotal) {
+    diffEl.textContent = `换车多花 ¥${fmt(diff)}`;
+    diffEl.className = 'diff-value more';
+    detailEl.textContent = `继续开旧车${years}年可比换新车少花 ¥${fmt(diff)}`;
+    tagEl.textContent = '💡 继续开旧车更划算';
+    tagEl.className = 'diff-tag more';
+  } else {
+    diffEl.textContent = '费用相同';
+    diffEl.className = 'diff-value equal';
+    detailEl.textContent = `两种方案${years}年总费用一样`;
+    tagEl.textContent = '🤝 两种方案持平';
+    tagEl.className = 'diff-tag equal';
+  }
+
+  // 新车费用饼图
+  const newCosts = [newFuel, newIns, newWash, newMaint, newAcc];
+  drawPie('newPieChart', 'newChartLegend', newCosts, newAnnual, NEW_COLORS, NEW_LABELS);
+}
+
+// ===== 通用饼图绘制 =====
+function drawPie(svgId, legendId, costs, total, colors, labels) {
+  const svg = document.getElementById(svgId);
+  const legend = document.getElementById(legendId);
+  svg.innerHTML = '';
+  legend.innerHTML = '';
+
+  const cx = 100, cy = 100, r = 80, innerR = 50;
+
+  if (total === 0) {
+    const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    circle.setAttribute('cx', cx); circle.setAttribute('cy', cy);
+    circle.setAttribute('r', r); circle.setAttribute('fill', '#f2f3f5');
+    svg.appendChild(circle);
+    const inner = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    inner.setAttribute('cx', cx); inner.setAttribute('cy', cy);
+    inner.setAttribute('r', innerR); inner.setAttribute('fill', '#fff');
+    svg.appendChild(inner);
+    const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    text.setAttribute('x', cx); text.setAttribute('y', cy + 5);
+    text.setAttribute('text-anchor', 'middle'); text.setAttribute('fill', '#c9cdd4');
+    text.setAttribute('font-size', '13');
+    text.textContent = '暂无数据';
+    svg.appendChild(text);
+    return;
+  }
+
+  let startAngle = -Math.PI / 2;
+  const filtered = costs.map((c, i) => ({ cost: c, index: i })).filter(d => d.cost > 0);
+
+  filtered.forEach(d => {
+    const pct = d.cost / total;
+    const angle = pct * Math.PI * 2;
+    const endAngle = startAngle + angle;
+    const x1 = cx + r * Math.cos(startAngle), y1 = cy + r * Math.sin(startAngle);
+    const x2 = cx + r * Math.cos(endAngle), y2 = cy + r * Math.sin(endAngle);
+    const ix1 = cx + innerR * Math.cos(startAngle), iy1 = cy + innerR * Math.sin(startAngle);
+    const ix2 = cx + innerR * Math.cos(endAngle), iy2 = cy + innerR * Math.sin(endAngle);
+    const largeArc = angle > Math.PI ? 1 : 0;
+    const pathD = `M ${ix1} ${iy1} L ${x1} ${y1} A ${r} ${r} 0 ${largeArc} 1 ${x2} ${y2} L ${ix2} ${iy2} A ${innerR} ${innerR} 0 ${largeArc} 0 ${ix1} ${iy1} Z`;
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', pathD);
+    path.setAttribute('fill', colors[d.index]);
+    path.style.transition = 'opacity 0.2s';
+    path.addEventListener('mouseenter', () => { path.style.opacity = '0.8'; });
+    path.addEventListener('mouseleave', () => { path.style.opacity = '1'; });
+    svg.appendChild(path);
+    startAngle = endAngle;
+  });
+
+  // 中心
+  const centerBg = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+  centerBg.setAttribute('cx', cx); centerBg.setAttribute('cy', cy);
+  centerBg.setAttribute('r', innerR - 2); centerBg.setAttribute('fill', '#fff');
+  svg.appendChild(centerBg);
+  const centerLabel = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+  centerLabel.setAttribute('x', cx); centerLabel.setAttribute('y', cy - 6);
+  centerLabel.setAttribute('text-anchor', 'middle'); centerLabel.setAttribute('fill', '#86909c');
+  centerLabel.setAttribute('font-size', '10'); centerLabel.textContent = '年费用';
+  svg.appendChild(centerLabel);
+  const centerVal = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+  centerVal.setAttribute('x', cx); centerVal.setAttribute('y', cy + 12);
+  centerVal.setAttribute('text-anchor', 'middle'); centerVal.setAttribute('fill', '#1f2329');
+  centerVal.setAttribute('font-size', '14'); centerVal.setAttribute('font-weight', '700');
+  centerVal.textContent = `¥${fmt(total)}`;
+  svg.appendChild(centerVal);
+
+  // 图例
+  costs.forEach((c, i) => {
+    if (c <= 0) return;
+    const pct = ((c / total) * 100).toFixed(1);
+    const item = document.createElement('div');
+    item.className = 'legend-item';
+    item.innerHTML = `<div class="legend-dot" style="background:${colors[i]}"></div><div class="legend-label">${labels[i]}</div><div class="legend-value">¥${fmt(c)}</div><div class="legend-pct">${pct}%</div>`;
+    legend.appendChild(item);
+  });
+}
+
+// 初始化
+calcOld();
+</script>
+</body>
+</html>
